@@ -54,7 +54,7 @@ When a user asks you to download or inspect multimedia, strictly follow these st
   - If status is `completed`: **ALWAYS** provide the user with:
     1. **Direct Download Link** (`download_url`): for downloading the file directly to their device.
     2. **Streaming / Preview Link** (`stream_url`): for viewing/playing inline in their browser without downloading first.
-    3. Remind them that files are kept for 4 hours before automatic cleanup.
+    3. Remind them that files are deleted after 4 hours without being opened, and that opening or downloading a file resets its timer.
 - If the user asks for a previously downloaded file by name or asks what is ready:
   - Call `ytdlp_list_history` or `ytdlp_search_file` and share the `download_url` directly.
 

@@ -166,6 +166,8 @@
         const fileUrl = `/descarga/view/${encodeURIComponent(currentGroup)}/${encodeURIComponent(filename)}`;
         const downloadUrl = `/descarga/archivo/${encodeURIComponent(currentGroup)}/${encodeURIComponent(filename)}`;
         dlBtn.href = downloadUrl;
+        dlBtn.onclick = () => refreshExpiry(filename);
+        refreshExpiry(filename);
 
         const ext = filename.split('.').pop().toLowerCase();
         const isAudio = ['mp3', 'm4a', 'wav', 'ogg', 'opus', 'flac'].includes(ext);
@@ -1013,7 +1015,7 @@
                 </div>
                 <div class="history-actions">
                     ${!isPlaylist ? `<button class="icon-btn small" title="Reproducir" data-view="${escapeHtml(f.name)}"><i class="fas fa-play"></i></button>` : ''}
-                    ${!isPlaylist ? `<a class="icon-btn small" title="Descargar" href="${downloadUrl}"><i class="fas fa-download"></i></a>` : ''}
+                    ${!isPlaylist ? `<a class="icon-btn small" title="Descargar" href="${downloadUrl}" data-download><i class="fas fa-download"></i></a>` : ''}
                     <button class="icon-btn small danger" title="Eliminar" data-delete="${escapeHtml(f.name)}"><i class="fas fa-trash"></i></button>
                 </div>
             `;
@@ -1021,6 +1023,11 @@
             const viewBtn = card.querySelector('[data-view]');
             if (viewBtn) {
                 viewBtn.addEventListener('click', () => openPlayer(f.name, f.name));
+            }
+
+            const downloadLink = card.querySelector('[data-download]');
+            if (downloadLink) {
+                downloadLink.addEventListener('click', () => refreshExpiry(f.name));
             }
 
             card.querySelector('[data-delete]').addEventListener('click', () => deleteFile(f.name));
@@ -1053,6 +1060,19 @@
                 loadHistory();
             }
         });
+    }
+
+    // Reinicia el contador de expiración al abrir o descargar un archivo.
+    // Es una petición explícita porque el navegador puede servir el video desde su caché.
+    async function refreshExpiry(name) {
+        try {
+            const res = await fetch(`/descarga/refrescar/${encodeURIComponent(currentGroup)}/${encodeURIComponent(name)}`, {
+                method: 'POST'
+            });
+            if (res.ok) loadHistory();
+        } catch (e) {
+            console.error('Error reiniciando el contador:', e);
+        }
     }
 
     async function deleteFile(name) {
