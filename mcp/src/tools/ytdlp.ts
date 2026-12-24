@@ -332,7 +332,7 @@ export function registerYtDlpTools(mcpServer: McpServer, client: YtDlpClient) {
                   group: targetGroup,
                   download_url: urls.downloadUrl,
                   stream_url: urls.streamUrl,
-                  note: "Download link is active. Note: files are kept for 4 hours TTL before automatic cleanup.",
+                  note: "Download link is active. Note: files are deleted after 4 hours without being opened; opening or downloading a file resets its timer.",
                 },
                 null,
                 2
@@ -358,7 +358,7 @@ export function registerYtDlpTools(mcpServer: McpServer, client: YtDlpClient) {
   mcpServer.registerTool(
     "ytdlp_list_history",
     {
-      description: "Lists all completed and downloaded media files available in storage for a given group, including direct download URLs, file size, date, and remaining TTL before auto-cleanup (default TTL: 4 hours).",
+      description: "Lists all completed and downloaded media files available in storage for a given group, including direct download URLs, file size, date, and remaining TTL before auto-cleanup (4 hours, reset each time the file is opened).",
       inputSchema: {
         group: z.string().optional().describe("Group/company folder name (default: 'default')"),
       },

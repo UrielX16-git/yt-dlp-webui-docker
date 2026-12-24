@@ -8,10 +8,9 @@ import signal
 import sys
 import os
 import shutil
-import time
 from .queue_svc import QueueService
 from .history_svc import HistoryService
-from . import ytdlp_svc
+from . import retention_svc, ytdlp_svc
 
 logging.basicConfig(
     level=logging.INFO,
@@ -336,68 +335,26 @@ class Worker:
 
 
 async def cleanup_task():
-    """Tarea de limpieza automática que se ejecuta cada hora."""
-    from datetime import datetime
-    
+    """Tarea de limpieza automática que se ejecuta cada 10 minutos."""
     logger.info("[CLEANUP] Iniciando tarea de limpieza automática (ejecución cada 10 minutos)")
     
     # Esperar 5 minutos antes de la primera limpieza
     await asyncio.sleep(300)
     
-    DOWNLOAD_FOLDER = '/app/downloads'
-    EXPIRATION_TIME = 4 * 3600  # 4 horas
-    
     while True:
         try:
             logger.info("[CLEANUP] Ejecutando limpieza programada...")
             
-            now = time.time()
-            files_deleted = 0
-            space_freed = 0
-            
-            error_count = 0
-            errors = []
-            
-            for f in os.listdir(DOWNLOAD_FOLDER):
-                path = os.path.join(DOWNLOAD_FOLDER, f)
-                if os.path.exists(path):
-                    try:
-                        stat = os.stat(path)
-                        age = now - stat.st_mtime
-                        
-                        if age > EXPIRATION_TIME:
-                            try:
-                                if os.path.isfile(path):
-                                    size = os.path.getsize(path)
-                                    os.remove(path)
-                                    space_freed += size
-                                    files_deleted += 1
-                                elif os.path.isdir(path):
-                                    # Calcular tamaño de carpeta
-                                    for dirpath, dirnames, filenames in os.walk(path):
-                                        for fname in filenames:
-                                            fp = os.path.join(dirpath, fname)
-                                            space_freed += os.path.getsize(fp)
-                                    
-                                    shutil.rmtree(path)
-                                    files_deleted += 1
-                                
-                                logger.info(f"[CLEANUP] Elemento expirado eliminado: {f}")
-                            except Exception as e:
-                                error_count += 1
-                                errors.append(f"{f}: {str(e)}")
-                    except Exception as stat_err:
-                         # Error obteniendo stats (file not found race condition)
-                         continue
+            files_deleted, space_freed, errors = await asyncio.to_thread(retention_svc.remove_expired)
 
-            if error_count > 0:
-                logger.warning(f"[CLEANUP] Se encontraron {error_count} errores al eliminar archivos.")
+            if errors:
+                logger.warning(f"[CLEANUP] Se encontraron {len(errors)} errores al eliminar archivos.")
                 for err in errors[:3]:
                     logger.warning(f"[CLEANUP] Detalle error: {err}")
             
             logger.info(
                 f"[CLEANUP] Limpieza completada - "
-                f"Archivos eliminados: {files_deleted}, "
+                f"Elementos eliminados: {files_deleted}, "
                 f"Espacio liberado: {space_freed / (1024 * 1024):.2f} MB"
             )
             

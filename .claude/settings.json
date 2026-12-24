@@ -1,0 +1,16 @@
+{
+  "attribution": {
+    "commit": ""
+  },
+  "extraKnownMarketplaces": {
+    "better-claude": {
+      "source": {
+        "source": "github",
+        "repo": "midudev/better-claude"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "commit@better-claude": true
+  }
+}

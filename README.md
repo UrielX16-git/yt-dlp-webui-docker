@@ -30,7 +30,7 @@ Descargador de videos y audios usando yt-dlp con interfaz web moderna, arquitect
 ### Utilidades
 
 - **Búsqueda de Archivos**: Endpoint para localizar archivos descargados (incluso con nombres sanitizados)
-- **Auto-limpieza**: Limpieza automática de archivos cada 10 minutos (TTL: 4 horas)
+- **Auto-limpieza**: Limpieza cada 10 minutos de los archivos que lleven 4 horas sin abrirse
 - **Interfaz Moderna**: UI responsive con actualizaciones en tiempo real
 
 ## 📋 Requisitos
@@ -142,6 +142,7 @@ http://localhost:8001/docs
 - `GET /descarga/archivo/{filename}` - Descargar archivo
 - `DELETE /descarga/archivo/eliminar/{filename}` - Eliminar archivo
 - `GET /descarga/view/{filename}` - Ver archivo (streaming)
+- `POST /descarga/refrescar/{filename}` - Reiniciar el contador de expiración
 
 ## Ejemplo de Uso - Playlist
 
@@ -359,7 +360,8 @@ docker-compose up -d
 
 ## 🧹 Mantenimiento
 
-- **Auto-limpieza**: Los archivos descargados se eliminan automáticamente después de 4 horas
+- **Auto-limpieza**: Cada archivo tiene su propio contador de 4 horas y se elimina cuando llega a 0
+- **Contador renovable**: Abrir o descargar un archivo reinicia su contador, sin límite de veces
 - **Frecuencia**: El worker ejecuta limpieza cada 10 minutos
 - **Log Inteligente**: Los errores de limpieza se agrupan para evitar spam en logs
 - **Manual**: Puedes eliminar archivos individualmente desde la interfaz web
@@ -372,7 +374,7 @@ docker-compose up -d
 - El sistema crea un **Parent Job** (solo tracking) y múltiples **Child Jobs** (descargas reales)
 - Al completar todos los videos, el Worker crea automáticamente un ZIP
 - Los archivos individuales permanecen en la carpeta para acceso directo
-- Ambos (carpeta + ZIP) se eliminan juntos según el TTL
+- Ambos (carpeta + ZIP) comparten contador: abrir uno renueva los dos, y se eliminan juntos
 
 ### Persistencia
 
