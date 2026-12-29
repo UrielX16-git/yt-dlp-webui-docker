@@ -128,6 +128,12 @@ http://localhost:5000
 http://localhost:8001/docs
 ```
 
+### 📱 Uso en móvil
+
+- **Instalar como app**: desde el menú del navegador, "Añadir a pantalla de inicio" / "Instalar app". Requiere servir el sitio por HTTPS.
+- **Compartir desde otras apps (Android)**: con la app instalada, usa *Compartir → Descargas* desde YouTube u otra app y el enlace se analiza al abrir.
+- **Abrir con un enlace**: `https://tu-dominio/?url=<enlace>` analiza ese enlace directamente. Sirve para atajos de iOS, marcadores o scripts.
+
 ## 📡 API Endpoints
 
 ### Descargas
