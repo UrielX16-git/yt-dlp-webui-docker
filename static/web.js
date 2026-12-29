@@ -54,6 +54,62 @@
         return new Intl.NumberFormat('es-ES', { notation: 'compact', compactDisplay: 'short' }).format(num);
     }
 
+    // --- Entorno ---
+    // Pantallas táctiles: evitamos dar foco al input sin que el usuario lo pida (abre el teclado).
+    const isTouch = window.matchMedia('(pointer: coarse)').matches;
+    const isCompact = () => window.matchMedia('(max-width: 960px)').matches;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // --- Capas que se cierran con el botón "atrás" (Android / gesto de retroceso) ---
+    // Cada capa abierta (reproductor, diálogo, panel de info) añade una entrada al historial,
+    // de modo que "atrás" la cierra en lugar de salir de la página.
+    const backLayers = [];
+    let skipPop = 0;
+
+    // Al retirar una entrada con history.back() el navegador restauraría el scroll guardado
+    // en ella y desharía el desplazamiento hacia el panel recién mostrado.
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+
+    function pushLayer(name, onBack) {
+        const existing = backLayers.find(l => l.name === name);
+        if (existing) {
+            existing.onBack = onBack;
+            return;
+        }
+        backLayers.push({ name, onBack });
+        history.pushState({ ytLayer: name }, '');
+    }
+
+    // La capa se cerró desde la UI: retiramos su entrada del historial.
+    function dropLayer(name) {
+        const idx = backLayers.findIndex(l => l.name === name);
+        if (idx === -1) return;
+        backLayers.splice(idx, 1);
+        skipPop++;
+        history.back();
+    }
+
+    window.addEventListener('popstate', () => {
+        if (skipPop > 0) {
+            skipPop--;
+            return;
+        }
+        const layer = backLayers.pop();
+        if (layer) layer.onBack();
+    });
+
+    // Bloquea el scroll del fondo mientras haya un modal abierto.
+    function syncScrollLock() {
+        document.body.classList.toggle('modal-open', !!document.querySelector('.modal:not(.hidden)'));
+    }
+
+    // Lleva un panel a la vista. Si no cabe entero en pantalla se alinea por arriba
+    // (el margen bajo la barra fija lo pone scroll-margin-top en el CSS).
+    function revealPanel(panel) {
+        const fits = panel.offsetHeight <= window.innerHeight - 140;
+        panel.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: fits ? 'nearest' : 'start' });
+    }
+
     // --- Sistema de Toasts ---
     function showToast(message, type = 'info', duration = 4000) {
         const container = document.getElementById('toastContainer');
@@ -81,6 +137,8 @@
     }
 
     // --- Diálogos Modales (reemplaza alert / confirm / prompt) ---
+    let activeDialogCancel = null;
+
     function showDialog({ title, message, isPrompt = false, defaultValue = '', iconClass = 'fa-circle-question', isDanger = false }) {
         return new Promise((resolve) => {
             const modal = document.getElementById('dialogModal');
@@ -102,6 +160,9 @@
                 btnOk.className = 'btn btn-primary';
             }
 
+            // Si quedó un diálogo anterior abierto, se resuelve como cancelado.
+            if (activeDialogCancel) activeDialogCancel();
+
             if (isPrompt) {
                 inputEl.classList.remove('hidden');
                 inputEl.value = defaultValue;
@@ -111,12 +172,24 @@
             }
 
             modal.classList.remove('hidden');
+            syncScrollLock();
 
             function cleanup() {
                 modal.classList.add('hidden');
                 btnOk.removeEventListener('click', onOk);
                 btnCancel.removeEventListener('click', onCancel);
                 modal.removeEventListener('click', onBackdrop);
+                inputEl.removeEventListener('keydown', onInputKey);
+                activeDialogCancel = null;
+                syncScrollLock();
+                dropLayer('dialog');
+            }
+
+            function onInputKey(e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    onOk();
+                }
             }
 
             function onOk() {
@@ -138,6 +211,9 @@
             btnOk.addEventListener('click', onOk);
             btnCancel.addEventListener('click', onCancel);
             modal.addEventListener('click', onBackdrop);
+            inputEl.addEventListener('keydown', onInputKey);
+            activeDialogCancel = onCancel;
+            pushLayer('dialog', onCancel);
         });
     }
 
@@ -185,9 +261,9 @@
 
         if (isAudio) {
             body.innerHTML = `
-                <div style="padding: 2.5rem 1.5rem 1.5rem; width: 100%; text-align: center;">
-                    <i class="fas fa-music" style="font-size: 3.5rem; color: var(--primary-from); margin-bottom: 1.5rem; display: block;"></i>
-                    <audio id="mediaElement" controls autoplay preload="metadata" style="width: 100%; max-width: 560px;">
+                <div class="player-audio">
+                    <i class="fas fa-music player-audio-icon"></i>
+                    <audio id="mediaElement" controls autoplay preload="metadata">
                         <source src="${fileUrl}" type="${mimeType}">
                         Tu navegador no soporta el elemento de audio.
                     </audio>
@@ -201,6 +277,7 @@
                     </div>
                     <div class="player-toolbar-right">
                         <span class="player-shortcuts-hint"><i class="fas fa-keyboard"></i> ← / → 5s</span>
+                        <label class="player-speed-label" for="playerSpeed">Velocidad</label>
                         <select id="playerSpeed" class="player-speed-select" title="Velocidad de reproducción">
                             <option value="0.5">0.5x</option>
                             <option value="0.75">0.75x</option>
@@ -214,7 +291,7 @@
             `;
         } else {
             body.innerHTML = `
-                <video id="mediaElement" controls autoplay playsinline preload="metadata" style="width: 100%; max-height: 70vh;">
+                <video id="mediaElement" controls autoplay playsinline preload="metadata">
                     <source src="${fileUrl}" type="${mimeType}">
                     Tu navegador no soporta reproducción de video.
                 </video>
@@ -227,6 +304,7 @@
                     </div>
                     <div class="player-toolbar-right">
                         <span class="player-shortcuts-hint"><i class="fas fa-keyboard"></i> ← / → 5s · Espacio</span>
+                        <label class="player-speed-label" for="playerSpeed">Velocidad</label>
                         <select id="playerSpeed" class="player-speed-select" title="Velocidad de reproducción">
                             <option value="0.5">0.5x</option>
                             <option value="0.75">0.75x</option>
@@ -313,11 +391,15 @@
             document.removeEventListener('keydown', handleKeydown);
             modal.removeEventListener('click', close);
             activePlayerCleanup = null;
+            syncScrollLock();
+            dropLayer('player');
         }
 
         activePlayerCleanup = cleanup;
         modal.addEventListener('click', close);
         modal.classList.remove('hidden');
+        syncScrollLock();
+        pushLayer('player', cleanup);
     }
 
     // --- Persistencia de Tareas ---
@@ -398,8 +480,23 @@
         }
     }
 
+    // --- Panel de información: mostrar / ocultar ---
+    function showInfoPanel() {
+        const panel = document.getElementById('panelInfo');
+        panel.classList.remove('hidden');
+        pushLayer('info', () => panel.classList.add('hidden'));
+        revealPanel(panel);
+    }
+
+    function hideInfoPanel() {
+        document.getElementById('panelInfo').classList.add('hidden');
+        dropLayer('info');
+    }
+
     // --- Modos: URL vs Buscar ---
-    function setMode(mode) {
+    // focus: solo cuando el usuario elige el modo a mano; al tocar una sugerencia o un
+    // resultado no se enfoca el input (en móvil abriría el teclado).
+    function setMode(mode, focus = false) {
         currentMode = mode;
         const tabUrl = document.getElementById('tabUrl');
         const tabSearch = document.getElementById('tabSearch');
@@ -421,7 +518,9 @@
             btnLabel.textContent = 'Analizar';
             document.getElementById('panelSearch').classList.add('hidden');
         }
-        input.focus();
+        tabUrl.setAttribute('aria-selected', String(mode === 'url'));
+        tabSearch.setAttribute('aria-selected', String(mode === 'search'));
+        if (focus) input.focus();
     }
 
     // --- Análisis de URL o Búsqueda ---
@@ -446,7 +545,9 @@
     async function executeSearch(query) {
         showSkeleton(true);
         document.getElementById('panelSearch').classList.add('hidden');
-        document.getElementById('panelInfo').classList.add('hidden');
+        hideInfoPanel();
+        // Cierra el teclado en móvil para que los resultados queden a la vista.
+        if (isTouch) document.getElementById('urlInput').blur();
 
         try {
             const res = await fetch(`/descarga/search-youtube?query=${encodeURIComponent(query)}&limit=8`);
@@ -455,6 +556,8 @@
                 throw new Error(err.detail || 'Error en la búsqueda');
             }
             const data = await res.json();
+            // El skeleton se oculta antes de hacer scroll: si no, el destino queda desplazado.
+            showSkeleton(false);
             renderSearchResults(data.results || [], query);
         } catch (err) {
             showToast(err.message, 'error');
@@ -499,14 +602,15 @@
         });
 
         panel.classList.remove('hidden');
-        panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        revealPanel(panel);
     }
 
     async function analyzeUrl(url) {
         currentUrl = url;
         showSkeleton(true);
         document.getElementById('panelSearch').classList.add('hidden');
-        document.getElementById('panelInfo').classList.add('hidden');
+        hideInfoPanel();
+        if (isTouch) document.getElementById('urlInput').blur();
 
         try {
             // Intentar detectar si es playlist
@@ -524,6 +628,7 @@
             }
 
             const data = await res.json();
+            showSkeleton(false);
             populateInfoCard(data, isPlaylistUrl);
         } catch (err) {
             showToast(err.message, 'error');
@@ -591,9 +696,7 @@
         setType('video');
         setQuality('best');
 
-        const panel = document.getElementById('panelInfo');
-        panel.classList.remove('hidden');
-        panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        showInfoPanel();
     }
 
     // --- Carga y previsualización de playlist ---
@@ -666,7 +769,8 @@
         const btnLabel = document.getElementById('btnDownloadLabel');
         const isPl = document.getElementById('playlistCheckbox').checked;
         if (isPl && currentPlaylistInfo) {
-            btnLabel.textContent = `Descargar (${selectedPlaylistIndices.size} seleccionados)`;
+            // El texto largo se oculta por CSS en pantallas estrechas: queda "Descargar (24)"
+            btnLabel.innerHTML = `Descargar (${selectedPlaylistIndices.size}<span class="label-long"> seleccionados</span>)`;
         } else {
             btnLabel.textContent = 'Descargar';
         }
@@ -720,6 +824,12 @@
         const btn = document.getElementById('btnDownload');
         btn.disabled = true;
 
+        // El permiso de notificaciones se pide aquí (gesto del usuario). En móvil no se pide:
+        // sin service worker el navegador no permite mostrarlas.
+        if (!isTouch && 'Notification' in window && Notification.permission === 'default') {
+            try { Notification.requestPermission(); } catch (_) {}
+        }
+
         try {
             const res = await fetch('/descarga/iniciar', {
                 method: 'POST',
@@ -753,9 +863,12 @@
             });
 
             showToast('Descarga agregada a la cola', 'success');
-            document.getElementById('panelInfo').classList.add('hidden');
+            hideInfoPanel();
             document.getElementById('urlInput').value = '';
+            document.getElementById('btnClear').hidden = true;
             updateQueueStats();
+            // En una sola columna la tarjeta de descargas queda fuera de vista: la mostramos.
+            if (isCompact()) revealPanel(document.querySelector('.active-card'));
         } catch (err) {
             showToast(err.message, 'error');
         } finally {
@@ -846,6 +959,12 @@
 
         countBadge.textContent = taskIds.length;
 
+        // En móvil la tarjeta vacía se oculta y el contador pasa a la barra superior.
+        document.querySelector('.side-col').classList.toggle('is-empty', taskIds.length === 0);
+        const pill = document.getElementById('activePill');
+        pill.classList.toggle('hidden', taskIds.length === 0);
+        document.getElementById('activePillCount').textContent = taskIds.length;
+
         if (taskIds.length === 0) {
             list.innerHTML = '';
             empty.classList.remove('hidden');
@@ -883,7 +1002,7 @@
                         <div class="active-title" title="${escapeHtml(task.title)}">${escapeHtml(task.title)}</div>
                         ${statusHtml}
                     </div>
-                    <button class="icon-btn ghost tiny danger" title="Cancelar" data-cancel="${id}">
+                    <button class="icon-btn ghost tiny danger" title="Cancelar" aria-label="Cancelar descarga" data-cancel="${id}">
                         <i class="fas fa-xmark"></i>
                     </button>
                 </div>
@@ -929,11 +1048,14 @@
     }
 
     function notifyBrowser(title, body) {
-        if (!('Notification' in window)) return;
-        if (Notification.permission === 'granted') {
-            new Notification(title, { body, icon: '/static/icon.webp' });
-        } else if (Notification.permission !== 'denied') {
-            Notification.requestPermission();
+        // Chrome en Android lanza una excepción con `new Notification()` (exige service worker).
+        // Sin el try/catch, esa excepción cortaba el cierre de la tarea y el aviso se repetía.
+        try {
+            if ('Notification' in window && Notification.permission === 'granted') {
+                new Notification(title, { body, icon: '/static/icon-192.png' });
+            }
+        } catch (_) {
+            // Sin notificación del sistema: el toast ya avisó.
         }
     }
 
@@ -1012,9 +1134,9 @@
                     <span class="timer-badge" data-expires="${f.expires_at}"><i class="fas fa-clock"></i> Calculando…</span>
                 </div>
                 <div class="history-actions">
-                    ${!isPlaylist ? `<button class="icon-btn small" title="Reproducir" data-view="${escapeHtml(f.name)}"><i class="fas fa-play"></i></button>` : ''}
-                    ${!isPlaylist ? `<a class="icon-btn small" title="Descargar" href="${downloadUrl}"><i class="fas fa-download"></i></a>` : ''}
-                    <button class="icon-btn small danger" title="Eliminar" data-delete="${escapeHtml(f.name)}"><i class="fas fa-trash"></i></button>
+                    ${!isPlaylist ? `<button class="icon-btn small" title="Reproducir" aria-label="Reproducir" data-view="${escapeHtml(f.name)}"><i class="fas fa-play"></i></button>` : ''}
+                    ${!isPlaylist ? `<a class="icon-btn small" title="Descargar" aria-label="Descargar" href="${downloadUrl}"><i class="fas fa-download"></i></a>` : ''}
+                    <button class="icon-btn small danger" title="Eliminar" aria-label="Eliminar" data-delete="${escapeHtml(f.name)}"><i class="fas fa-trash"></i></button>
                 </div>
             `;
 
@@ -1034,7 +1156,8 @@
         const now = Date.now() / 1000;
         document.querySelectorAll('.timer-badge[data-expires]').forEach(el => {
             const exp = parseFloat(el.getAttribute('data-expires'));
-            const rem = Math.max(0, exp - now);
+            const left = exp - now;
+            const rem = Math.max(0, left);
 
             const h = Math.floor(rem / 3600);
             const m = Math.floor((rem % 3600) / 60);
@@ -1049,7 +1172,9 @@
                 el.className = 'timer-badge';
             }
 
-            if (rem <= 0 && rem > -2) {
+            // Solo al cruzar el vencimiento. (Con `rem`, ya acotado a 0, la condición era siempre
+            // cierta y se recargaba el historial cada segundo por cada archivo vencido.)
+            if (left <= 0 && left > -2) {
                 loadHistory();
             }
         });
@@ -1199,8 +1324,13 @@
         document.getElementById('mainForm').addEventListener('submit', handleMainAction);
 
         // Tabs
-        document.getElementById('tabUrl').addEventListener('click', () => setMode('url'));
-        document.getElementById('tabSearch').addEventListener('click', () => setMode('search'));
+        document.getElementById('tabUrl').addEventListener('click', () => setMode('url', true));
+        document.getElementById('tabSearch').addEventListener('click', () => setMode('search', true));
+
+        // Contador de descargas activas en la barra superior (visible en móvil)
+        document.getElementById('activePill').addEventListener('click', () => {
+            revealPanel(document.querySelector('.active-card'));
+        });
 
         // Input helpers
         const input = document.getElementById('urlInput');
@@ -1270,8 +1400,12 @@
         // Botones de acción
         document.getElementById('btnDownload').addEventListener('click', startDownload);
         document.getElementById('btnBack').addEventListener('click', () => {
-            document.getElementById('panelInfo').classList.add('hidden');
-            document.getElementById('urlInput').focus();
+            hideInfoPanel();
+            if (isTouch) {
+                window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+            } else {
+                document.getElementById('urlInput').focus();
+            }
         });
 
         // Filtros de historial
@@ -1333,9 +1467,12 @@
                         document.getElementById('playerBody').innerHTML = '';
                     }
                 } else if (!dialogModal.classList.contains('hidden')) {
-                    dialogModal.classList.add('hidden');
+                    // Se resuelve como "cancelar": ocultarlo a secas dejaba sus listeners vivos
+                    // y el siguiente "Aceptar" confirmaba también este diálogo.
+                    if (activeDialogCancel) activeDialogCancel();
+                    else dialogModal.classList.add('hidden');
                 } else if (!document.getElementById('panelInfo').classList.contains('hidden')) {
-                    document.getElementById('panelInfo').classList.add('hidden');
+                    hideInfoPanel();
                 }
             }
         });
@@ -1343,10 +1480,31 @@
         setupDragAndDrop();
     }
 
+    // --- Enlace recibido por URL ---
+    // Permite abrir la app con ?url=<enlace>. Es lo que usa "Compartir → Descarga Videos"
+    // (share_target del manifest) y sirve también para atajos o marcadores.
+    // Las apps suelen mandar el enlace en `text`, a veces con el título delante.
+    function consumeSharedUrl() {
+        const params = new URLSearchParams(window.location.search);
+        const raw = ['url', 'text', 'title'].map(k => params.get(k)).filter(Boolean).join(' ');
+        if (!raw) return;
+
+        history.replaceState(history.state, '', window.location.pathname);
+
+        const match = raw.match(/https?:\/\/[^\s]+/i);
+        if (!match) return;
+
+        document.getElementById('urlInput').value = match[0];
+        document.getElementById('btnClear').hidden = false;
+        setMode('url');
+        analyzeUrl(match[0]);
+    }
+
     // --- Inicialización ---
     async function init() {
         setupEventListeners();
         renderActiveTasks();
+        consumeSharedUrl();
 
         await checkApiHealth();
         await loadGroups();

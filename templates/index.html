@@ -8,13 +8,20 @@
     <meta name="description"
         content="Descarga videos y música de YouTube, Twitch y más de 1000 sitios. Busca, previsualiza playlists y gestiona tu cola de descargas.">
     <meta name="theme-color" content="#0b0d1a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Descargas">
+    <!-- use-credentials: el manifest se pide con las cookies/credenciales del sitio (va detrás de autenticación) -->
+    <link rel="manifest" href="/static/manifest.json?v=1" crossorigin="use-credentials">
+    <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
     <link rel="icon" href="/static/icon.webp">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="/static/style.css?v=6">
+    <link rel="stylesheet" href="/static/style.css?v=7">
 </head>
 
 <body>
@@ -45,14 +52,19 @@
                         class="stat-label">listas</span></span>
             </div>
 
+            <button class="active-pill hidden" id="activePill" type="button" title="Ver descargas activas"
+                aria-label="Ver descargas activas">
+                <i class="fas fa-bolt"></i><b id="activePillCount">0</b>
+            </button>
+
             <div class="group-select" title="Carpeta de descargas">
                 <i class="fas fa-folder"></i>
                 <select id="groupSelect" aria-label="Carpeta"></select>
-                <button class="icon-btn tiny" id="btnNewGroup" title="Nueva carpeta" type="button"><i
-                        class="fas fa-plus"></i></button>
+                <button class="icon-btn tiny" id="btnNewGroup" title="Nueva carpeta" aria-label="Nueva carpeta"
+                    type="button"><i class="fas fa-plus"></i></button>
             </div>
 
-            <div class="api-status" id="apiStatus" title="Estado de la API">
+            <div class="api-status" id="apiStatus" title="Estado de la API" role="status">
                 <span class="dot"></span><span class="label">Conectando…</span>
             </div>
         </div>
@@ -63,29 +75,30 @@
         <section class="main-col">
             <div class="card hero-card">
                 <h1 class="hero-title">Descarga videos y música <span class="gradient-text">en segundos</span></h1>
-                <p class="hero-sub">YouTube, Twitch, TikTok, X y más de 1000 sitios. Pega un enlace, arrástralo aquí o
-                    busca directamente.</p>
+                <p class="hero-sub">YouTube, Twitch, TikTok, X y más de 1000 sitios. Pega un enlace<span
+                        class="pointer-only">, arrástralo aquí</span> o busca directamente.</p>
 
                 <div class="tabs" role="tablist">
-                    <button class="tab active" data-mode="url" id="tabUrl" role="tab" type="button"><i
-                            class="fas fa-link"></i> Enlace</button>
-                    <button class="tab" data-mode="search" id="tabSearch" role="tab" type="button"><i
-                            class="fas fa-magnifying-glass"></i> Buscar en YouTube</button>
+                    <button class="tab active" data-mode="url" id="tabUrl" role="tab" type="button"
+                        aria-selected="true"><i class="fas fa-link"></i> Enlace</button>
+                    <button class="tab" data-mode="search" id="tabSearch" role="tab" type="button"
+                        aria-selected="false"><i class="fas fa-magnifying-glass"></i> Buscar en YouTube</button>
                 </div>
 
                 <form class="search-bar" id="mainForm" autocomplete="off">
                     <i class="fas fa-link search-icon" id="inputIcon"></i>
                     <input id="urlInput" type="text" placeholder="Pega el enlace del video o playlist…"
-                        aria-label="Enlace o búsqueda">
-                    <button type="button" class="icon-btn ghost" id="btnClear" title="Limpiar" hidden><i
-                            class="fas fa-xmark"></i></button>
-                    <button type="button" class="icon-btn ghost" id="btnPaste" title="Pegar del portapapeles"><i
-                            class="fas fa-paste"></i></button>
+                        aria-label="Enlace o búsqueda" enterkeyhint="go" autocapitalize="off" autocorrect="off"
+                        spellcheck="false">
+                    <button type="button" class="icon-btn ghost" id="btnClear" title="Limpiar" aria-label="Limpiar"
+                        hidden><i class="fas fa-xmark"></i></button>
+                    <button type="button" class="icon-btn ghost" id="btnPaste" title="Pegar del portapapeles"
+                        aria-label="Pegar del portapapeles"><i class="fas fa-paste"></i></button>
                     <button type="submit" class="btn btn-primary" id="btnCheck">
                         <span id="btnCheckLabel">Analizar</span><i class="fas fa-arrow-right"></i>
                     </button>
                 </form>
-                <div class="hint-row">
+                <div class="hint-row pointer-only">
                     <span><kbd>Ctrl</kbd>+<kbd>V</kbd> en cualquier parte para pegar y analizar</span>
                 </div>
             </div>
@@ -190,8 +203,8 @@
                 </div>
 
                 <div class="actions">
-                    <button type="button" class="btn btn-secondary" id="btnBack"><i class="fas fa-arrow-left"></i>
-                        Atrás</button>
+                    <button type="button" class="btn btn-secondary" id="btnBack" aria-label="Atrás"><i
+                            class="fas fa-arrow-left"></i><span class="btn-text">Atrás</span></button>
                     <button type="button" class="btn btn-primary btn-lg" id="btnDownload"><i
                             class="fas fa-download"></i> <span id="btnDownloadLabel">Descargar</span></button>
                 </div>
@@ -201,9 +214,11 @@
             <section class="card suggestions hidden" id="suggestionsSection">
                 <div class="section-head">
                     <h2><i class="fas fa-wand-magic-sparkles"></i> Sugerencias para ti</h2>
-                    <div style="display: inline-flex; align-items: center; gap: 0.75rem;">
+                    <div class="section-tools">
                         <small class="muted" id="suggestReason"></small>
-                        <button type="button" class="btn btn-ghost small" id="btnRefreshSuggestions" title="Actualizar sugerencias"><i class="fas fa-sync-alt"></i></button>
+                        <button type="button" class="icon-btn ghost" id="btnRefreshSuggestions"
+                            title="Actualizar sugerencias" aria-label="Actualizar sugerencias"><i
+                                class="fas fa-sync-alt"></i></button>
                     </div>
                 </div>
                 <div class="carousel" id="suggestionsList"></div>
@@ -242,8 +257,8 @@
                         <button type="button" class="chip" data-f="audio">Audio</button>
                         <button type="button" class="chip" data-f="playlist">Playlists</button>
                     </div>
-                    <button type="button" class="icon-btn" id="btnRefreshHistory" title="Actualizar"><i
-                            class="fas fa-rotate"></i></button>
+                    <button type="button" class="icon-btn" id="btnRefreshHistory" title="Actualizar"
+                        aria-label="Actualizar historial"><i class="fas fa-rotate"></i></button>
                 </div>
             </div>
             <div class="history-grid" id="historyList"></div>
@@ -285,9 +300,9 @@
             <div class="player-head">
                 <h3 id="playerTitle"></h3>
                 <div class="player-actions">
-                    <a class="icon-btn" id="playerDownload" href="#" title="Descargar"><i
+                    <a class="icon-btn" id="playerDownload" href="#" title="Descargar" aria-label="Descargar"><i
                             class="fas fa-download"></i></a>
-                    <button type="button" class="icon-btn" data-close title="Cerrar"><i
+                    <button type="button" class="icon-btn" data-close title="Cerrar" aria-label="Cerrar"><i
                             class="fas fa-xmark"></i></button>
                 </div>
             </div>
@@ -303,7 +318,7 @@
         </div>
     </div>
 
-    <script src="/static/web.js?v=4"></script>
+    <script src="/static/web.js?v=5"></script>
 </body>
 
 </html>
