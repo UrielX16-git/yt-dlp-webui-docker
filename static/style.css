@@ -52,6 +52,13 @@
 html {
     color-scheme: dark;
     scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
+/* El atributo `hidden` debe ganar a los `display` de las clases (p. ej. .icon-btn). */
+[hidden] {
+    display: none !important;
 }
 
 body {
@@ -61,11 +68,23 @@ body {
     font-size: 15px;
     line-height: 1.5;
     min-height: 100vh;
+    min-height: 100dvh;
+    -webkit-tap-highlight-color: transparent;
     display: flex;
     flex-direction: column;
     overflow-x: hidden;
     position: relative;
     padding: 0 1.25rem 2rem;
+}
+
+/* Fondo fijo mientras hay un modal abierto */
+body.modal-open {
+    overflow: hidden;
+}
+
+:focus-visible {
+    outline: 2px solid var(--border-focus);
+    outline-offset: 2px;
 }
 
 /* ==========================================================================
@@ -78,6 +97,7 @@ body {
     left: 0;
     width: 100vw;
     height: 100vh;
+    height: 100lvh;
     pointer-events: none;
     z-index: 0;
     overflow: hidden;
@@ -163,6 +183,14 @@ h1, h2, h3, h4 {
     display: none !important;
 }
 
+/* Scroll hacia un panel: deja libre el espacio de la barra superior fija */
+#panelSearch,
+#panelInfo,
+.active-card {
+    scroll-margin-top: 5.5rem;
+    scroll-margin-bottom: 1rem;
+}
+
 /* ==========================================================================
    Top Bar
    ========================================================================== */
@@ -241,6 +269,23 @@ h1, h2, h3, h4 {
     height: 3px;
     background: var(--text-dim);
     border-radius: 50%;
+}
+
+/* Contador de descargas activas: solo en una columna (ver media queries) */
+.active-pill {
+    display: none;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 36px;
+    padding: 0 0.75rem;
+    background: rgba(139, 92, 246, 0.18);
+    border: 1px solid rgba(139, 92, 246, 0.4);
+    border-radius: var(--radius-pill);
+    color: #c4b5fd;
+    font-family: var(--font-body);
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
 }
 
 .group-select {
@@ -332,15 +377,19 @@ h1, h2, h3, h4 {
     min-width: 0;
 }
 
+/* min-width: 0 en todos los hijos de la rejilla: sin esto, un texto largo con
+   `nowrap` (p. ej. el título de una descarga) ensancha la columna más allá de la pantalla. */
 .side-col {
     display: flex;
     flex-direction: column;
     gap: 1.5rem;
     height: 100%;
+    min-width: 0;
 }
 
 .history-section {
     grid-column: 1 / -1;
+    min-width: 0;
 }
 
 /* ==========================================================================
@@ -375,6 +424,12 @@ h1, h2, h3, h4 {
 
 .section-head.wrap {
     flex-wrap: wrap;
+}
+
+.section-tools {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
 }
 
 .count-badge {
@@ -542,10 +597,13 @@ kbd {
     box-shadow: 0 4px 14px var(--primary-glow);
 }
 
-.btn-primary:hover:not(:disabled) {
-    transform: translateY(-1px);
-    box-shadow: 0 6px 20px rgba(139, 92, 246, 0.5);
-    filter: brightness(1.05);
+/* Los efectos de elevación solo con puntero real: en táctil se quedan "pegados" tras tocar. */
+@media (hover: hover) {
+    .btn-primary:hover:not(:disabled) {
+        transform: translateY(-1px);
+        box-shadow: 0 6px 20px rgba(139, 92, 246, 0.5);
+        filter: brightness(1.05);
+    }
 }
 
 .btn-primary:active:not(:disabled) {
@@ -992,6 +1050,12 @@ kbd {
     font-size: 1rem;
 }
 
+.pl-actions {
+    display: flex;
+    gap: 0.25rem;
+    flex-shrink: 0;
+}
+
 .pl-list {
     max-height: 280px;
     overflow-y: auto;
@@ -1066,10 +1130,16 @@ kbd {
     flex-direction: column;
 }
 
-.search-card:hover {
-    transform: translateY(-3px);
+@media (hover: hover) {
+    .search-card:hover {
+        transform: translateY(-3px);
+        border-color: var(--border-hover);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    }
+}
+
+.search-card:active {
     border-color: var(--border-hover);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
 }
 
 .search-thumb {
@@ -1120,7 +1190,27 @@ kbd {
     gap: 1rem;
     overflow-x: auto;
     padding-bottom: 0.5rem;
+    scroll-snap-type: x proximity;
+    overscroll-behavior-x: contain;
     scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
+}
+
+.carousel > * {
+    scroll-snap-align: start;
+}
+
+.carousel::-webkit-scrollbar {
+    height: 6px;
+}
+
+.carousel::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.carousel::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: var(--radius-pill);
 }
 
 /* ==========================================================================
@@ -1213,10 +1303,13 @@ kbd {
 .active-title {
     font-size: 0.85rem;
     font-weight: 600;
-    white-space: nowrap;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
     overflow: hidden;
-    text-overflow: ellipsis;
-    margin-bottom: 0.15rem;
+    margin-bottom: 0.2rem;
 }
 
 .active-state {
@@ -1311,10 +1404,12 @@ kbd {
     position: relative;
 }
 
-.history-card:hover {
-    transform: translateY(-2px);
-    border-color: var(--border-hover);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+@media (hover: hover) {
+    .history-card:hover {
+        transform: translateY(-2px);
+        border-color: var(--border-hover);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    }
 }
 
 .history-card-head {
@@ -1353,7 +1448,9 @@ kbd {
     font-size: 0.875rem;
     font-weight: 600;
     line-height: 1.35;
-    word-break: break-all;
+    /* Corta dentro de una palabra solo si no cabe (antes partía todas a mitad). */
+    overflow-wrap: anywhere;
+    min-width: 0;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -1640,6 +1737,30 @@ kbd {
     margin-right: 0.25rem;
 }
 
+/* Etiqueta de velocidad: solo en el reproductor móvil */
+.player-speed-label {
+    display: none;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+}
+
+.player-audio {
+    width: 100%;
+    padding: 2.5rem 1.5rem 1.5rem;
+    text-align: center;
+}
+
+.player-audio-icon {
+    display: block;
+    font-size: 3.5rem;
+    color: var(--primary-from);
+    margin-bottom: 1.5rem;
+}
+
+.player-audio audio {
+    max-width: 560px;
+}
+
 /* ==========================================================================
    Overlay Drag & Drop
    ========================================================================== */
@@ -1688,26 +1809,142 @@ kbd {
 }
 
 /* ==========================================================================
-   Responsive Breakpoints
+   Solo con puntero / solo táctil
+   ========================================================================== */
+
+/* Pistas de teclado y arrastre: no aplican en pantallas táctiles */
+@media (hover: none) {
+    .pointer-only,
+    .player-shortcuts-hint {
+        display: none !important;
+    }
+}
+
+/* Áreas táctiles de al menos ~44px */
+@media (pointer: coarse) {
+    .icon-btn {
+        width: 44px;
+        height: 44px;
+    }
+
+    .icon-btn.tiny {
+        position: relative;
+        width: 36px;
+        height: 36px;
+        font-size: 0.8rem;
+        border-radius: var(--radius-sm);
+    }
+
+    /* Amplía la zona pulsable sin agrandar el botón */
+    .icon-btn.tiny::after {
+        content: '';
+        position: absolute;
+        inset: -5px;
+    }
+
+    .tab,
+    .chip,
+    .btn.small {
+        min-height: 40px;
+    }
+
+    .segmented button {
+        min-height: 44px;
+    }
+
+    .pl-item {
+        min-height: 44px;
+    }
+
+    .pl-item input[type="checkbox"] {
+        width: 20px;
+        height: 20px;
+    }
+
+    .player-speed-select {
+        min-height: 40px;
+    }
+}
+
+/* ==========================================================================
+   Movimiento reducido
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+
+    .bg-aurora .blob,
+    .skeleton-card,
+    .timer-badge.danger,
+    .info-card,
+    .modal,
+    .toast {
+        animation: none;
+    }
+}
+
+/* ==========================================================================
+   Responsive: una sola columna (tablet y móvil)
    ========================================================================== */
 
 @media (max-width: 960px) {
     .layout {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* La columna principal se "disuelve" para poder reordenar sus tarjetas:
+       las descargas activas suben justo debajo del buscador y del panel de info,
+       por encima de sugerencias e historial. */
+    .main-col {
+        display: contents;
+    }
+
+    .main-col > * {
+        min-width: 0;
+    }
+
+    .hero-card {
+        order: 1;
+    }
+
+    #panelSkeleton,
+    #panelSearch,
+    #panelInfo {
+        order: 2;
     }
 
     .side-col {
+        order: 3;
         height: auto;
+    }
+
+    .suggestions {
+        order: 4;
+    }
+
+    .history-section {
+        order: 5;
+    }
+
+    /* Sin descargas en curso la tarjeta no aporta nada: se oculta entera */
+    .side-col.is-empty {
+        display: none;
+    }
+
+    .active-pill {
+        display: inline-flex;
+    }
+
+    /* El contador de activas sustituye al resumen de la cola: así la barra cabe en una fila */
+    .stats-pill {
+        display: none;
     }
 
     .active-card {
         min-height: auto;
         flex: none;
-    }
-
-    .active-card .empty-state {
-        flex: none;
-        padding: 1.5rem 1rem;
     }
 
     .hero-title {
@@ -1723,53 +1960,563 @@ kbd {
     }
 }
 
+/* ==========================================================================
+   Responsive: móvil
+   ========================================================================== */
+
 @media (max-width: 640px) {
     body {
-        padding: 0 0.75rem 1.5rem;
+        padding: 0 0.75rem calc(1.5rem + env(safe-area-inset-bottom, 0px));
     }
 
-    .topbar {
-        padding: 0.65rem 0.85rem;
-        margin-top: 0.5rem;
+    /* --- Rendimiento: sin desenfoques de fondo ni animación continua --- */
+    .bg-aurora .blob {
+        animation: none;
+        filter: blur(70px);
     }
 
-    .stats-pill {
+    .bg-aurora .b1 {
+        width: 320px;
+        height: 320px;
+        top: -120px;
+        left: -15%;
+    }
+
+    .bg-aurora .b2 {
+        width: 280px;
+        height: 280px;
+        right: -20%;
+    }
+
+    .bg-aurora .b3 {
         display: none;
     }
 
-    .hero-card {
-        padding: 1.5rem 1.25rem;
+    .card,
+    .topbar,
+    .modal-backdrop,
+    .drop-overlay {
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
     }
 
-    .hero-title {
-        font-size: 1.45rem;
+    .card {
+        background: rgba(17, 20, 39, 0.93);
+        padding: 1.1rem 1rem;
+        border-radius: 16px;
     }
 
-    .search-bar {
-        flex-direction: column;
-        align-items: stretch;
-        padding: 0.65rem;
+    .modal-backdrop {
+        background: rgba(5, 7, 15, 0.9);
+    }
+
+    .layout {
+        gap: 1rem;
+    }
+
+    .section-head {
+        margin-bottom: 1rem;
+    }
+
+    /* --- Barra superior: una sola fila --- */
+    .topbar {
+        top: 0.5rem;
+        margin: 0.5rem auto 1rem;
+        padding: 0.5rem 0.6rem;
+        gap: 0.5rem;
+        border-radius: 16px;
+        background: rgba(17, 20, 39, 0.96);
+    }
+
+    .brand {
+        flex-shrink: 0;
+    }
+
+    .topbar-right {
+        flex: 1;
+        min-width: 0;
+        flex-wrap: nowrap;
+        justify-content: flex-end;
         gap: 0.5rem;
     }
 
+    .group-select {
+        min-width: 0;
+        padding: 0.15rem 0.2rem 0.15rem 0.7rem;
+    }
+
+    .group-select select {
+        min-width: 0;
+        max-width: 42vw;
+        text-overflow: ellipsis;
+        /* 16px: por debajo, Safari en iOS hace zoom al enfocar */
+        font-size: 16px;
+    }
+
+    /* Estado de la API reducido a un punto */
+    .api-status {
+        flex-shrink: 0;
+        padding: 0 0.15rem;
+        border: none;
+        background: none;
+    }
+
+    .api-status .label {
+        display: none;
+    }
+
+    .api-status .dot {
+        width: 10px;
+        height: 10px;
+    }
+
+    #panelSearch,
+    #panelInfo,
+    .active-card {
+        scroll-margin-top: 4.75rem;
+    }
+
+    /* --- Hero y buscador --- */
+    .hero-card {
+        padding: 1.25rem 1rem 1rem;
+    }
+
+    .hero-title {
+        font-size: 1.4rem;
+    }
+
+    .hero-sub {
+        font-size: 0.875rem;
+        margin-bottom: 1rem;
+    }
+
+    .tabs {
+        display: flex;
+        width: 100%;
+        margin-bottom: 0.75rem;
+    }
+
+    .tab {
+        flex: 1 1 auto;
+        justify-content: center;
+        min-height: 40px;
+        padding: 0.45rem 0.5rem;
+        white-space: nowrap;
+    }
+
+    /* Input + limpiar + pegar en una fila; el botón principal debajo, a todo el ancho */
+    .search-bar {
+        flex-wrap: wrap;
+        padding: 0.4rem;
+        gap: 0.35rem;
+    }
+
+    .search-icon {
+        display: none;
+    }
+
     .search-bar input {
-        padding: 0.35rem;
+        flex: 1 1 0;
+        min-height: 44px;
+        padding: 0.5rem;
+        font-size: 16px;
+    }
+
+    .search-bar .icon-btn {
+        width: 44px;
+        height: 44px;
+        flex-shrink: 0;
+    }
+
+    /* "Pegar" es la acción principal en móvil: se destaca */
+    #btnPaste {
+        background: rgba(139, 92, 246, 0.16);
+        border-color: rgba(139, 92, 246, 0.35);
+        color: #c4b5fd;
     }
 
     .search-bar .btn {
-        width: 100%;
+        flex: 1 0 100%;
+        min-height: 48px;
+        font-size: 1rem;
     }
 
-    .actions {
-        flex-direction: column;
+    /* --- Sugerencias --- */
+    .suggestions .section-head {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 0.15rem 0.5rem;
+    }
+
+    .suggestions .section-tools {
+        display: contents;
+    }
+
+    #btnRefreshSuggestions {
+        grid-row: 1;
+        grid-column: 2;
+    }
+
+    #suggestReason {
+        grid-row: 2;
+        grid-column: 1 / -1;
+    }
+
+    /* El carrusel llega hasta el borde de la tarjeta y asoma la siguiente */
+    .carousel {
+        grid-auto-columns: 72%;
+        gap: 0.75rem;
+        margin: 0 -1rem;
+        padding: 0 1rem 0.25rem;
+        scroll-padding-left: 1rem;
+        scroll-snap-type: x mandatory;
+        scrollbar-width: none;
+    }
+
+    .carousel::-webkit-scrollbar {
+        display: none;
+    }
+
+    /* Resultados de búsqueda como filas (miniatura + texto): caben varios por pantalla */
+    .media-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.6rem;
+    }
+
+    .media-grid .search-card {
+        flex-direction: row;
+        align-items: stretch;
+    }
+
+    .media-grid .search-thumb {
+        flex: 0 0 42%;
+        align-self: center;
+    }
+
+    .media-grid .search-body {
+        min-width: 0;
+        justify-content: center;
+        padding: 0.5rem 0.7rem;
+    }
+
+    .media-grid .search-body h4 {
+        font-size: 0.85rem;
+        -webkit-line-clamp: 3;
+    }
+
+    /* --- Panel de información --- */
+    .info-card {
+        padding-bottom: 0;
+    }
+
+    .info-grid {
+        gap: 0.85rem;
+        margin-bottom: 1rem;
+    }
+
+    .media-preview {
+        max-width: none;
+    }
+
+    .media-meta h2 {
+        font-size: 1.1rem;
+    }
+
+    .config {
+        gap: 1rem;
+        padding-top: 1rem;
+    }
+
+    .segmented {
+        max-width: none;
+    }
+
+    #qualityChips {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    #qualityChips .chip {
+        justify-content: center;
+        min-height: 42px;
+        padding: 0.45rem 0.25rem;
+    }
+
+    .switch-row {
+        min-height: 52px;
+        gap: 0.75rem;
+    }
+
+    .switch-text {
+        flex-wrap: wrap;
+        row-gap: 0;
+    }
+
+    .sub-field select,
+    .dialog-input {
+        min-height: 44px;
+        font-size: 16px;
+    }
+
+    .playlist-preview {
+        padding: 0.75rem;
+    }
+
+    .pl-head {
+        align-items: flex-start;
+    }
+
+    .pl-list {
+        max-height: 46vh;
+    }
+
+    /* Acciones siempre a mano: barra pegada al borde inferior mientras se ve el panel */
+    .info-card .actions {
+        position: sticky;
+        bottom: 0;
+        z-index: 5;
+        flex-direction: row;
+        gap: 0.6rem;
+        margin: 1rem -1rem 0;
+        padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+        background: rgba(13, 16, 32, 0.97);
+        border-top: 1px solid var(--border-subtle);
+        border-radius: 0 0 16px 16px;
+    }
+
+    #btnBack {
+        flex-shrink: 0;
+        width: 48px;
+        min-height: 48px;
+        padding: 0;
+    }
+
+    #btnBack .btn-text,
+    #btnDownload .label-long {
+        display: none;
+    }
+
+    #btnDownload {
+        flex: 1;
+        min-width: 0;
+        min-height: 48px;
+        padding-inline: 0.75rem;
+    }
+
+    /* --- Historial: filas compactas --- */
+    /* Título y "actualizar" en la primera fila; filtro y chips debajo, a todo el ancho */
+    .history-section .section-head {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 0.6rem 0.5rem;
     }
 
     .history-tools {
-        width: 100%;
-        justify-content: space-between;
+        display: contents;
+    }
+
+    #btnRefreshHistory {
+        grid-row: 1;
+        grid-column: 2;
+    }
+
+    .mini-search {
+        grid-column: 1 / -1;
+        min-height: 44px;
+        padding: 0.3rem 0.85rem;
     }
 
     .mini-search input {
-        width: 100px;
+        width: 100%;
+        font-size: 16px;
+    }
+
+    #historyTypeFilter {
+        grid-column: 1 / -1;
+        min-width: 0;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    #historyTypeFilter::-webkit-scrollbar {
+        display: none;
+    }
+
+    .chips.small .chip {
+        flex-shrink: 0;
+        min-height: 40px;
+        padding: 0.3rem 0.85rem;
+        font-size: 0.8rem;
+    }
+
+    .history-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.6rem;
+    }
+
+    .history-card {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "head head"
+            "meta actions";
+        align-items: center;
+        gap: 0.6rem 0.75rem;
+        padding: 0.8rem;
+    }
+
+    .history-card-head {
+        grid-area: head;
+        align-items: center;
+    }
+
+    .history-card-meta {
+        grid-area: meta;
+        justify-content: flex-start;
+        flex-wrap: wrap;
+        gap: 0.15rem 0.75rem;
+        padding-top: 0;
+        border-top: 0;
+    }
+
+    .history-actions {
+        grid-area: actions;
+    }
+
+    /* --- Toasts: a todo el ancho; suben cuando está la barra de acciones fija --- */
+    .toast-container {
+        left: 0.75rem;
+        right: 0.75rem;
+        bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+        align-items: stretch;
+    }
+
+    body:has(#panelInfo:not(.hidden)) .toast-container {
+        bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+    }
+
+    .toast {
+        max-width: none;
+    }
+
+    /* --- Diálogos --- */
+    .modal {
+        padding: 1rem;
+    }
+
+    .modal-dialog {
+        padding: 1.25rem;
+    }
+
+    .dialog-actions .btn {
+        flex: 1;
+        min-height: 46px;
+    }
+
+    /* --- Reproductor a pantalla completa --- */
+    #playerModal {
+        padding: 0;
+        align-items: stretch;
+    }
+
+    #playerModal .player-dialog {
+        display: flex;
+        flex-direction: column;
+        max-width: none;
+        height: 100%;
+        padding: 0.5rem 0.5rem calc(0.5rem + env(safe-area-inset-bottom, 0px));
+        border: 0;
+        border-radius: 0;
+    }
+
+    .player-head {
+        gap: 0.5rem;
+        padding: 0 0 0 0.5rem;
+    }
+
+    .player-head h3 {
+        flex: 1;
+        min-width: 0;
+        max-width: none;
+    }
+
+    .player-body {
+        flex: 1;
+        min-height: 0;
+        border-radius: var(--radius-sm);
+    }
+
+    .player-body video {
+        flex: 1;
+        min-height: 0;
+        max-height: none;
+    }
+
+    .player-audio {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 1.5rem 1rem;
+    }
+
+    .player-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.6rem;
+        padding: 0.6rem;
+    }
+
+    .player-toolbar-left {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.4rem;
+    }
+
+    .player-toolbar-left .btn {
+        min-height: 44px;
+        padding: 0.35rem 0.25rem;
+        background: rgba(255, 255, 255, 0.06);
+        color: var(--text-main);
+    }
+
+    .player-toolbar-right {
+        justify-content: space-between;
+    }
+
+    .player-shortcuts-hint {
+        display: none;
+    }
+
+    .player-speed-label {
+        display: inline;
+    }
+
+    .player-speed-select {
+        min-width: 96px;
+        min-height: 44px;
+        font-size: 16px;
+    }
+
+    /* --- Pie --- */
+    .footer {
+        flex-direction: column;
+        gap: 0.5rem;
+        margin-top: 1.5rem;
+        padding-top: 1.25rem;
+        text-align: center;
+    }
+
+    .footer .dot-sep {
+        display: none;
+    }
+}
+
+/* Con muy poco ancho no caben el nombre y el selector de carpeta en la misma fila */
+@media (max-width: 520px) {
+    .brand-name {
+        display: none;
     }
 }
