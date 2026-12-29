@@ -55,7 +55,7 @@ async def root():
         "features": {
             "queue_system": "Valkey + Worker asíncrono",
             "priority_queue": "Habilitado (high/normal/low)",
-            "auto_cleanup": "Archivos descargados limpios automáticamente (TTL: 4 horas)",
+            "auto_cleanup": "Archivos descargados limpios automáticamente (4 horas sin abrirse)",
             "cleanup_frequency": "Cada 10 minutos",
             "async_downloads": "Sistema de cola con respuesta instantánea"
         },
@@ -73,6 +73,7 @@ async def root():
                 "/descarga/status/{task_id}": "[GET] Estado de descarga",
                 "/descarga/historial": "[GET] Listar archivos descargados",
                 "/descarga/archivo/{filename}": "[GET] Descargar archivo",
+                "/descarga/refrescar/{filename}": "[POST] Reiniciar el contador de expiración",
                 "/descarga/archivo/eliminar/{filename}": "[DELETE] Eliminar archivo",
                 "/descarga/view/{filename}": "[GET] Ver archivo (streaming)"
             }

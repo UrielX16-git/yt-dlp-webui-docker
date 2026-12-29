@@ -245,6 +245,8 @@ def download_media(
         'restrictfilenames': True,
         'writethumbnail': True,
         'add_metadata': True,
+        # Conservar la hora de descarga: el contador de expiración se basa en ella
+        'updatetime': False,
     })
 
     # Aplicar límite de items si es playlist y max_items > 0

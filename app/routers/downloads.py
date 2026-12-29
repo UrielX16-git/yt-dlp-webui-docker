@@ -16,14 +16,13 @@ import asyncio
 
 from ..services.queue_svc import QueueService
 from ..services.history_svc import HistoryService
-from ..services import ytdlp_svc
+from ..services import retention_svc, ytdlp_svc
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/descarga", tags=["Descargas"])
 
 DOWNLOAD_FOLDER = '/app/downloads'
-EXPIRATION_TIME = 4 * 3600  # 4 horas
 
 _GROUP_RE = re.compile(r'^[\w\- ]{1,40}$')
 
@@ -583,10 +582,17 @@ async def get_history(group: str = 'default'):
                 
             path = os.path.join(group_folder, f)
             
+            # Los elementos en 0 ya no se listan; el worker los borra en la siguiente limpieza
+            try:
+                expires_at = retention_svc.get_expires_at(path)
+            except FileNotFoundError:
+                continue
+            remaining = expires_at - now
+            if remaining <= 0:
+                continue
+            
             if os.path.isfile(path):
                 stat = os.stat(path)
-                age = now - stat.st_mtime
-                remaining = max(0, EXPIRATION_TIME - age)
                 
                 files.append({
                     'name': f,
@@ -594,14 +600,12 @@ async def get_history(group: str = 'default'):
                     'size': stat.st_size,
                     'date': datetime.datetime.fromtimestamp(stat.st_mtime).strftime('%Y-%m-%d %H:%M:%S'),
                     'remaining_seconds': int(remaining),
-                    'expires_at': stat.st_mtime + EXPIRATION_TIME
+                    'expires_at': expires_at
                 })
             
             elif os.path.isdir(path):
                 # Es una carpeta (playlist)
                 stat = os.stat(path)
-                age = now - stat.st_mtime
-                remaining = max(0, EXPIRATION_TIME - age)
                 
                 # Calcular tamaño total
                 total_size = 0
@@ -616,7 +620,7 @@ async def get_history(group: str = 'default'):
                     'size': total_size,
                     'date': datetime.datetime.fromtimestamp(stat.st_mtime).strftime('%Y-%m-%d %H:%M:%S'),
                     'remaining_seconds': int(remaining),
-                    'expires_at': stat.st_mtime + EXPIRATION_TIME
+                    'expires_at': expires_at
                 })
         
         files.sort(key=lambda x: x['date'], reverse=True)
@@ -646,8 +650,8 @@ async def download_file(filename: str):
         if not os.path.isfile(path):
             raise HTTPException(status_code=404, detail="Archivo no encontrado")
         
-        # Touch para actualizar timestamp (evitar expiración)
-        os.utime(path, None)
+        # Reiniciar el contador de expiración
+        retention_svc.refresh(path)
         
         return FileResponse(
             path=path,
@@ -660,6 +664,35 @@ async def download_file(filename: str):
     except Exception as e:
         logger.error(f"Error descargando archivo: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/refrescar/{filename:path}")
+async def refresh_file(filename: str):
+    """
+    Reinicia el contador de expiración de un archivo o playlist (sin límite de veces).
+    
+    Args:
+        filename: Ruta relativa del elemento (grupo/nombre)
+        
+    Returns:
+        Nueva fecha de expiración y segundos restantes
+    """
+    path = _safe_path(filename)
+    relative = os.path.relpath(path, os.path.realpath(DOWNLOAD_FOLDER))
+    
+    # Los grupos no tienen contador propio, solo los elementos que contienen
+    if os.path.isdir(path) and os.sep not in relative:
+        raise HTTPException(status_code=400, detail="Indica un archivo o playlist, no un grupo")
+    
+    try:
+        expires_at = retention_svc.refresh(path)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Elemento no encontrado")
+    except OSError as e:
+        logger.error(f"Error reiniciando contador: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+    
+    return {"expires_at": expires_at, "remaining_seconds": int(expires_at - time.time())}
 
 
 @router.delete("/archivo/eliminar/{filename:path}")
@@ -798,9 +831,9 @@ async def view_file(filename: str, request: Request):
         if not os.path.isfile(path):
             raise HTTPException(status_code=404, detail="Archivo no encontrado")
         
-        # Touch para actualizar timestamp y evitar expiración
+        # Reiniciar el contador de expiración
         try:
-            os.utime(path, None)
+            retention_svc.refresh(path)
         except OSError:
             pass
         
