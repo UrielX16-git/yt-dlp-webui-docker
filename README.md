@@ -168,7 +168,7 @@ curl -X POST "http://localhost:8001/descarga/playlist-info" \
 ```json
 {
   "playlist_title": "Mi Playlist",
-  "total_videos": 50,
+  "total_videos": 5,
   "returned_videos": 5,
   "videos": [
     {
@@ -180,6 +180,8 @@ curl -X POST "http://localhost:8001/descarga/playlist-info" \
   ]
 }
 ```
+
+Con `max_items` mayor que 0 solo se leen esas entradas de la lista, así que `total_videos` coincide con `returned_videos`. Para conocer el total real hay que pedirla con `max_items: -1`.
 
 ### 2. Iniciar descarga de playlist
 
