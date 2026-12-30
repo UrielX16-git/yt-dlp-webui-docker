@@ -151,7 +151,11 @@ def get_playlist_info(url: str, max_items: int = -1) -> Dict[str, Any]:
     ydl_opts = _get_base_ydl_opts({
         'extract_flat': True,
     })
-    
+    if max_items > 0:
+        # Sin esto yt-dlp recorre la lista entera antes de recortar; un Mix de
+        # YouTube ("list=RD...") trae cientos de entradas y tarda ~15 s.
+        ydl_opts['playlistend'] = max_items
+
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(url, download=False)
